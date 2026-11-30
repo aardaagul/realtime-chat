@@ -194,7 +194,7 @@ dialog::backdrop { background: #172b23a8; }
   .message-actions { opacity: 1; }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .auth-shell { display: grid; grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .auth-feature { min-height: 0; padding: 1.2rem 1.4rem; }
   .auth-copy { padding: 1.45rem 0 .6rem; }
