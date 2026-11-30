@@ -18,7 +18,7 @@
 
 ## Özellikler
 
-- **Hesap ve profil** · Kayıt, giriş, çıkış, profil düzenleme, avatar ve şifre değişikliği. Şifre değiştiğinde açık oturumlar iptal edilir.
+- **Hesap ve profil** · Kayıt, giriş, çıkış, görünen ad, avatar ve şifre değişikliği. Görünen ad boşsa kullanıcı adı gösterilir. Şifre değiştiğinde açık oturumlar iptal edilir.
 - **Odalar ve DM** · Açık odaları keşfetme, özel odalara davet, üyelik ve oda sahibi rolleri. Her kullanıcı çifti için tek bir DM.
 - **Gerçek zamanlı mesajlar** · Optimistic UI, gönderim durumu, düzenleme, soft delete ve katılım bildirimleri.
 - **Mesaj geçmişi** · İlk 30 mesaj, yukarı kaydırırken imleç tabanlı sayfalama ve geçmiş okunurken yeni mesaj bildirimi.
@@ -102,7 +102,7 @@ erDiagram
 | POST | `/auth/register` | `{ username, email, password }` ile kayıt |
 | POST | `/auth/login` | `{ email, password }` ile giriş |
 | POST | `/auth/logout` | Açık oturumu iptal et |
-| GET / PATCH | `/auth/me` | Profili oku veya `{ username, avatarUrl }` ile güncelle |
+| GET / PATCH | `/auth/me` | Profili oku veya `{ username, avatarUrl, displayName? }` ile güncelle. Görünen adı kaldırmak için `null` gönder. |
 | POST | `/auth/password` | `{ currentPassword, newPassword }` ile şifreyi değiştir |
 | GET / POST | `/rooms` | Katılınan odalar veya `{ name, description, kind }` ile oluşturma. Tür `PUBLIC` ya da `PRIVATE`. |
 | GET | `/rooms/public?q=` | Açık odaları listele veya ada göre filtrele |
@@ -162,4 +162,6 @@ Harici dağıtım için WebSocket destekleyen bir Docker sunucusu ve kalıcı Po
 - İstemcide bekleyen mesajlar geçici tutulur. Kalıcı gönderim kuyruğu, okundu bilgisi ve dosya paylaşımı sonraki sürümlere bırakıldı.
 - Oda sahibi, sahipliği devretmeden odadan ayrılamaz. MVP'de oda sahibinin kullanabileceği işlem odayı silmektir.
 
-MIT lisansı altında yayımlanır. [Lisans metni](LICENSE)
+## Geliştirici
+
+[Arda Gül](https://github.com/aardaagul) · [MIT lisansı](LICENSE)

@@ -26,10 +26,13 @@ export function migrate(pool) {
   return transaction(pool, async (db) => {
     await db.query('SELECT pg_advisory_xact_lock(507198)');
     await db.query('CREATE TABLE IF NOT EXISTS schema_migrations (version integer PRIMARY KEY)');
-    const { rowCount } = await db.query('SELECT 1 FROM schema_migrations WHERE version = 1');
-    if (rowCount) return;
-    const sql = await readFile(new URL('../migrations/001_initial.sql', import.meta.url), 'utf8');
-    await db.query(sql);
-    await db.query('INSERT INTO schema_migrations VALUES (1)');
+    const migrations = [[1, '001_initial.sql'], [2, '002_display_name.sql']];
+    for (const [version, filename] of migrations) {
+      const { rowCount } = await db.query('SELECT 1 FROM schema_migrations WHERE version = $1', [version]);
+      if (rowCount) continue;
+      const sql = await readFile(new URL('../migrations/' + filename, import.meta.url), 'utf8');
+      await db.query(sql);
+      await db.query('INSERT INTO schema_migrations VALUES ($1)', [version]);
+    }
   });
 }

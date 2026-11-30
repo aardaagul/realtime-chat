@@ -30,7 +30,7 @@ export function createRealtime(pool, io) {
     if (changed) publishTyping(room);
   }
 
-  function startTyping(socket, room) {
+  function startTyping(socket, room, user) {
     let entries = typing.get(room);
     if (!entries) {
       entries = new Map();
@@ -40,7 +40,7 @@ export function createRealtime(pool, io) {
     if (previous && Date.now() - previous.updated < typingThrottle) return;
     clearTimeout(previous?.timer);
     entries.set(socket.id, {
-      user: socket.data.user, updated: Date.now(),
+      user, updated: Date.now(),
       timer: setTimeout(() => clearTyping(room, null, socket.id), typingIdle).unref()
     });
     if (!previous) publishTyping(room);
@@ -86,8 +86,6 @@ export function createRealtime(pool, io) {
       });
 
       const ready = (async () => {
-        const { username } = await auth.me(userId);
-        socket.data.user = { id: userId, username };
         const { rows } = await pool.query('SELECT room_id FROM room_members WHERE user_id = $1', [userId]);
         for (const { room_id: room } of rows) {
           try {
@@ -134,7 +132,8 @@ export function createRealtime(pool, io) {
         const { roomId } = parse(roomPayload, data);
         return roomTransaction(pool, roomId, async (db) => {
           await requireMember(db, roomId, userId);
-          if (socket.connected && socket.rooms.has(channel(roomId))) startTyping(socket, roomId);
+          const { rows: [user] } = await db.query('SELECT id, username, display_name AS "displayName" FROM users WHERE id = $1', [userId]);
+          if (user && socket.connected && socket.rooms.has(channel(roomId))) startTyping(socket, roomId, user);
         });
       });
       handle('typing:stop', (data) => clearTyping(parse(roomPayload, data).roomId, null, socket.id));

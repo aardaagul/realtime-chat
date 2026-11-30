@@ -16,7 +16,8 @@ const fields = `
   m.id, m.room_id AS "roomId", m.sender_id AS "senderId", m.client_id AS "clientId",
   CASE WHEN m.deleted_at IS NULL THEN m.content END AS content,
   m.type, m.created_at AS "createdAt", m.edited_at AS "editedAt", m.deleted_at AS "deletedAt",
-  CASE WHEN u.id IS NOT NULL THEN json_build_object('id', u.id, 'username', u.username, 'avatarUrl', u.avatar_url) END AS sender`;
+  CASE WHEN u.id IS NOT NULL THEN json_build_object('id', u.id, 'username', u.username,
+    'displayName', u.display_name, 'avatarUrl', u.avatar_url) END AS sender`;
 
 async function load(db, id) {
   const { rows: [message] } = await db.query(

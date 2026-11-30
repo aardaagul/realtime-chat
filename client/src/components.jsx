@@ -25,9 +25,17 @@ export function Brand() {
   return <div className="brand"><span className="brand-icon"><Icon name="chat" size={23} /></span><span>Sohbet<span className="brand-period">.</span></span></div>;
 }
 
+export function displayName(user) {
+  return user?.displayName || user?.username || 'Kullanıcı';
+}
+
+export function DeveloperCredit() {
+  return <p className="developer-credit">Geliştirici <a href="https://github.com/aardaagul" target="_blank" rel="noreferrer">Arda Gül</a></p>;
+}
+
 export function Avatar({ user, size = 'normal', presence = false }) {
   const [failed, setFailed] = useState(null);
-  const name = user?.username || '?';
+  const name = user ? displayName(user) : '?';
   const hue = name.charCodeAt(0) % 4;
   return <span className={`avatar avatar-${size} hue-${hue}`} aria-hidden="true">
     {user?.avatarUrl && failed !== user.avatarUrl
@@ -72,7 +80,7 @@ export function AuthScreen({ onSession, notice }) {
   return <main className="auth-shell">
     <aside className="auth-feature">
       <Brand />
-      <div className="auth-copy"><h1>Bir mesajla<br />bir araya gel.</h1><p>Odalar oluştur, arkadaşlarınla özel sohbet başlat ve konuşmalarına kaldığın yerden devam et.</p></div>
+      <div className="auth-copy"><h1>Bir mesajla <br />bir araya gel.</h1><p>Odalar oluştur, arkadaşlarınla özel sohbet başlat ve konuşmalarına kaldığın yerden devam et.</p></div>
       <div className="auth-orbit" aria-hidden="true"><span><Icon name="chat" size={54} /></span><i /><b /></div>
     </aside>
     <section className="auth-side">
@@ -89,6 +97,7 @@ export function AuthScreen({ onSession, notice }) {
           <button className="primary" disabled={busy}>{busy ? 'Bekle…' : register ? 'Hesap oluştur' : 'Giriş yap'}</button>
         </form>
         <p className="auth-switch">{register ? 'Zaten hesabın var mı?' : 'Hesabın yok mu?'} <button className="text-button" disabled={busy} onClick={() => { setRegister(!register); setError(''); }}>{register ? 'Giriş yap' : 'Kayıt ol'}</button></p>
+        <DeveloperCredit />
       </div>
     </section>
   </main>;

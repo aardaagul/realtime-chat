@@ -10,9 +10,11 @@ const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toStrin
 const claimsSchema = z.object({ sub: roomId, jti: roomId, exp: z.int(), iss: z.literal('realtime-chat') });
 const credentials = z.object({ email, password: inputPassword });
 const registration = credentials.extend({ username, password });
-const profile = z.object({ username, avatarUrl });
+const displayName = z.string().trim().transform((name) => name.normalize('NFC'))
+  .pipe(z.string().min(1).max(40).regex(/^[\p{L}\p{M}\p{N} .'-]+$/u, 'Görünen ad harf, rakam, boşluk veya adlarda kullanılan noktalama içerebilir.'));
+const profile = z.object({ username, avatarUrl, displayName: displayName.nullable().optional() });
 const changePassword = z.object({ currentPassword: inputPassword, newPassword: password });
-export const publicUserFields = 'id, username, avatar_url AS "avatarUrl", last_seen AS "lastSeen"';
+export const publicUserFields = 'id, username, display_name AS "displayName", avatar_url AS "avatarUrl", last_seen AS "lastSeen"';
 const ownUserFields = publicUserFields + ', email, created_at AS "createdAt", updated_at AS "updatedAt"';
 
 async function passwordKey(password, salt) {
@@ -108,8 +110,8 @@ export function createAuth(pool, secret) {
     async update(userId, input) {
       const data = parse(profile, input);
       const { rows: [user] } = await pool.query(
-        'UPDATE users SET username = $2, avatar_url = $3, updated_at = now() WHERE id = $1 RETURNING ' + ownUserFields,
-        [userId, data.username, data.avatarUrl]);
+        'UPDATE users SET username = $2, avatar_url = $3, display_name = CASE WHEN $4 THEN $5 ELSE display_name END, updated_at = now() WHERE id = $1 RETURNING ' + ownUserFields,
+        [userId, data.username, data.avatarUrl, data.displayName !== undefined, data.displayName ?? null]);
       return user;
     },
     async changePassword(userId, input) {

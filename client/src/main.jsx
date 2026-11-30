@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { io } from 'socket.io-client';
-import { AuthScreen, Avatar, Brand, Icon, Modal } from './components.jsx';
+import { AuthScreen, Avatar, Brand, DeveloperCredit, displayName, Icon, Modal } from './components.jsx';
 import { ChatPanel } from './ChatPanel.jsx';
 import { fromPath, request, timeText } from './api.js';
 import './styles.css';
@@ -35,19 +35,29 @@ function Discover({ api, select, inviteRoom }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [resultKey, setResultKey] = useState('');
+  const key = mode + '|' + query.trim();
+  const searching = loading || resultKey !== key;
   useEffect(() => {
     const controller = new AbortController();
     const q = query.trim();
-    if (mode === 'users' && !q) { setResults([]); setLoading(false); return; }
+    if (mode === 'users' && !q) {
+      setResults([]);
+      setError('');
+      setResultKey(key);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
     const timer = setTimeout(() => {
       api((mode === 'users' ? '/users/search' : '/rooms/public') + '?q=' + encodeURIComponent(q), { signal: controller.signal })
-        .then(setResults).catch((error) => { if (!controller.signal.aborted) setError(error.message); })
-        .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+        .then((items) => { if (!controller.signal.aborted) setResults(items); })
+        .catch((error) => { if (!controller.signal.aborted) { setResults([]); setError(error.message); } })
+        .finally(() => { if (!controller.signal.aborted) { setResultKey(key); setLoading(false); } });
     }, 220);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [api, mode, query]);
+  }, [api, key, mode, query]);
   return <div className="stack">
     {!inviteRoom && <div className="tabs" aria-label="Arama türü">
       <button className={mode === 'rooms' ? 'active' : ''} onClick={() => { setMode('rooms'); setQuery(''); }} aria-pressed={mode === 'rooms'}>Açık odalar</button>
@@ -56,11 +66,13 @@ function Discover({ api, select, inviteRoom }) {
     <label>{mode === 'users' ? 'Kullanıcı adı' : 'Oda adı'}<input autoFocus value={query} maxLength={mode === 'users' ? 24 : 60} onChange={(event) => setQuery(event.target.value)} placeholder={mode === 'users' ? 'Kullanıcı ara…' : 'Oda ara…'} /></label>
     {error && <p role="alert" className="error">{error}</p>}
     <div className="results">
-      {loading && <p>Aranıyor…</p>}
-      {!loading && !results.length && <p>{mode === 'users' && !query.trim() ? 'Aramak için bir kullanıcı adı gir.' : 'Sonuç bulunamadı.'}</p>}
-      {!loading && results.map((item) => <div className="result" key={item.id}>
+      {searching && <p>Aranıyor…</p>}
+      {!searching && !results.length && !error && <p>{mode === 'users' && !query.trim() ? 'Aramak için bir kullanıcı adı gir.' : 'Sonuç bulunamadı.'}</p>}
+      {!searching && results.map((item) => <div className="result" key={item.id}>
         {mode === 'users' ? <Avatar user={item} size="small" /> : <span className="channel-icon"><Icon name="hash" /></span>}
-        <div><strong>{item.username || item.title}</strong>{item.description && <small>{item.description}</small>}</div>
+        <div><strong>{mode === 'users' ? displayName(item) : item.title}</strong>
+          {mode === 'users' && item.displayName && <small>@{item.username}</small>}
+          {item.description && <small>{item.description}</small>}</div>
         <button className="secondary" disabled={busy} onClick={async () => {
           setBusy(true);
           setError('');
@@ -218,11 +230,12 @@ function Workspace({ session, setSession, expire }) {
       <footer className="sidebar-footer">
         <p className={`connection ${status}`} role="status"><span />{caption}</p>
         <button className="account" onClick={() => setModal('profile')}>
-          <Avatar user={user} /><span><strong>{user.username}</strong><small>Profil ve ayarlar</small></span><Icon name="settings" size={19} />
+          <Avatar user={user} /><span><strong>{displayName(user)}</strong><small>Profil ve ayarlar</small></span><Icon name="settings" size={19} />
         </button>
+        <DeveloperCredit />
       </footer>
     </aside>
-    {active ? <ChatPanel key={active.id} room={active} user={user} socket={socket} ready={ready} api={api}
+    {active ? <ChatPanel key={active.id} room={active} user={user} members={members} socket={socket} ready={ready} api={api}
       pending={pendingByRoom[active.id] ?? noPending} updatePending={updatePending}
       onRooms={() => setPanel('rooms')} onMembers={() => setPanel('members')} onSettings={() => setModal('settings')} /> :
       <main className="chat-pane chat-empty">
@@ -235,7 +248,7 @@ function Workspace({ session, setSession, expire }) {
       {active && <><p className="member-summary"><span />{online} çevrimiçi · {members.length} üye</p>
       {active.kind !== 'DM' && active.role === 'OWNER' && <button className="secondary invite-button" onClick={() => setModal('invite')}><Icon name="plus" size={16} /> Üye davet et</button>}
       <ul className="member-list">{members.map((item) => <li key={item.id}>
-        <Avatar user={item} presence /><div><strong>{item.username}{item.id === user.id ? ' (sen)' : ''}</strong><small>{item.role === 'OWNER' ? 'Oda sahibi · ' : ''}{item.status === 'ONLINE' ? 'Çevrimiçi' : item.lastSeen ? 'Son görülme ' + timeText(item.lastSeen) : 'Çevrimdışı'}</small></div>
+        <Avatar user={item} presence /><div><strong>{displayName(item)}{item.id === user.id ? ' (sen)' : ''}</strong><small>{item.role === 'OWNER' ? 'Oda sahibi · ' : ''}{item.status === 'ONLINE' ? 'Çevrimiçi' : item.lastSeen ? 'Son görülme ' + timeText(item.lastSeen) : 'Çevrimdışı'}</small></div>
       </li>)}</ul></>}
       {!active && <p className="member-summary">Üyeleri görmek için bir sohbet aç.</p>}
     </aside>
@@ -251,12 +264,13 @@ function Workspace({ session, setSession, expire }) {
       {modal === 'invite' && active && <Discover api={api} select={select} inviteRoom={active} />}
       {modal === 'profile' && <div className="profile-forms">
         <TaskForm label="Profili kaydet" submit={async (body) => {
-          const updated = await api('/auth/me', { method: 'PATCH', body: { ...body, avatarUrl: body.avatarUrl.trim() || null } });
+          const updated = await api('/auth/me', { method: 'PATCH', body: { ...body, displayName: body.displayName.trim() || null, avatarUrl: body.avatarUrl.trim() || null } });
           setSession({ ...session, user: updated });
           setModal(null);
         }}>
           <label>E-posta<input type="email" value={user.email} readOnly /></label>
           <label>Kullanıcı adı<input name="username" minLength={3} maxLength={24} required defaultValue={user.username} /></label>
+          <label>Görünen ad<input name="displayName" autoComplete="nickname" maxLength={40} defaultValue={user.displayName || ''} placeholder={user.username} /></label>
           <label>Avatar bağlantısı<input type="url" name="avatarUrl" defaultValue={user.avatarUrl || ''} placeholder="https://" /></label>
         </TaskForm>
         <TaskForm label="Şifreyi değiştir" submit={async (body) => { await api('/auth/password', { method: 'POST', body }); expire('Şifren değişti. Yeniden giriş yap.'); }}>
@@ -271,7 +285,7 @@ function Workspace({ session, setSession, expire }) {
           await api(fromPath(active.id) + '/members/' + member, { method: 'DELETE' });
           setMembers((items) => items.filter((item) => item.id !== member));
           setModal(null);
-        }}><label>Çıkarılacak üye<select name="member" required defaultValue=""><option value="" disabled>Üye seç</option>{members.filter((item) => item.id !== user.id).map((item) => <option key={item.id} value={item.id}>{item.username}</option>)}</select></label></TaskForm>}
+        }}><label>Çıkarılacak üye<select name="member" required defaultValue=""><option value="" disabled>Üye seç</option>{members.filter((item) => item.id !== user.id).map((item) => <option key={item.id} value={item.id}>{displayName(item)} (@{item.username})</option>)}</select></label></TaskForm>}
         <TaskForm label={active.role === 'OWNER' ? 'Odayı sil' : 'Odadan ayrıl'} submit={async () => {
           await api(fromPath(active.id) + (active.role === 'OWNER' ? '' : '/leave'), { method: active.role === 'OWNER' ? 'DELETE' : 'POST' });
           setCurrent(null);

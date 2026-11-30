@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Avatar, Icon } from './components.jsx';
+import { Avatar, displayName, Icon } from './components.jsx';
 import { dateText, fromPath, sendEvent, timeText } from './api.js';
 
 const byId = (a, b) => BigInt(a.id) < BigInt(b.id) ? -1 : 1;
@@ -15,7 +15,7 @@ function mergeMessages(current, incoming) {
   return [...messages.values()].sort(byId);
 }
 
-export function ChatPanel({ room, user, socket, ready, api, pending, updatePending, onRooms, onMembers, onSettings }) {
+export function ChatPanel({ room, user, members, socket, ready, api, pending, updatePending, onRooms, onMembers, onSettings }) {
   const path = fromPath(room.id) + '/messages';
   const [messages, setMessages] = useState([]);
   const [typing, setTyping] = useState([]);
@@ -245,6 +245,7 @@ export function ChatPanel({ room, user, socket, ready, api, pending, updatePendi
   }
 
   const rows = [...messages, ...pending];
+  const membersById = new Map(members.map((member) => [member.id, member]));
   return <main className="chat-pane">
     <header className="chat-header">
       <button className="icon-button mobile-only" aria-label="Sohbetler" onClick={onRooms}><Icon name="menu" /></button>
@@ -263,12 +264,13 @@ export function ChatPanel({ room, user, socket, ready, api, pending, updatePendi
       {rows.map((item, i) => {
         const day = dateText(item.createdAt);
         const mine = !item.id || item.senderId === user.id;
+        const author = mine ? user : membersById.get(item.senderId) ?? item.sender;
         return <div key={item.id || item.clientId}>
           {(i === 0 || dateText(rows[i - 1].createdAt) !== day) && <div className="date-rule"><span>{day}</span></div>}
           {item.type === 'SYSTEM' ? <p className="system-message">{item.content}</p> : <div className={`message-line ${mine ? 'mine' : ''}`}>
-            {!mine && <Avatar user={item.sender} size="small" />}
+            {!mine && <Avatar user={author} size="small" />}
             <div className="message-body">
-              <div className="message-meta"><strong>{mine ? 'Sen' : item.sender?.username || 'Kullanıcı'}</strong><time dateTime={item.createdAt}>{timeText(item.createdAt)}</time>
+              <div className="message-meta"><strong>{displayName(author)}</strong><time dateTime={item.createdAt}>{timeText(item.createdAt)}</time>
               {item.editedAt && !item.deletedAt && <span>düzenlendi</span>}</div>
               <p className={`bubble ${item.deletedAt ? 'deleted' : ''}`}>{item.deletedAt ? 'Mesaj silindi.' : item.content}</p>
               {item.status === 'SENDING' && <small className="delivery">Gönderiliyor…</small>}
@@ -287,7 +289,7 @@ export function ChatPanel({ room, user, socket, ready, api, pending, updatePendi
       {error && <div className="notice error" role="alert">{error} <button className="text-button" onClick={() => { setError(''); if (!state.current.loaded) { setLoading(true); setReload((value) => value + 1); } }}>{state.current.loaded ? 'Kapat' : 'Yenile'}</button></div>}
       {remove && <div className="notice" role="alert">Mesaj silinsin mi? <button className="text-button" disabled={busy} onClick={deleteMessage}>Sil</button> <button className="text-button" onClick={() => setRemove(null)}>Vazgeç</button></div>}
       {editing && <div className="notice">Mesajı düzenliyorsun. <button className="text-button" onClick={() => { setEditing(null); setDraft(''); }}>Vazgeç</button></div>}
-      <div className="typing" aria-live="polite">{typing.length > 0 && <><span className="typing-dots" aria-hidden="true">•••</span> {typing.map(({ username }) => username).join(', ')} yazıyor…</>}</div>
+      <div className="typing" aria-live="polite">{typing.length > 0 && <><span className="typing-dots" aria-hidden="true">•••</span> {typing.map((writer) => displayName(membersById.get(writer.id) ?? writer)).join(' ve ')} yazıyor…</>}</div>
       <form className="composer" onSubmit={submit}>
         <textarea ref={composer} aria-label="Mesaj" placeholder="Mesaj yaz…" rows={2} value={draft} maxLength={2000} onChange={(event) => changeDraft(event.target.value)}
           onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) { event.preventDefault(); void submit(); } }} />

@@ -29,7 +29,7 @@ export function roomTransaction(pool, room, run) {
 export function createRooms(pool, io, isOnline, clearTyping) {
   async function roomDetails(db, user, id) {
     const { rows: [room] } = await db.query(`
-      SELECT ${roomFields}, m.role, COALESCE(peer.username, r.name) AS title
+      SELECT ${roomFields}, m.role, COALESCE(peer.display_name, peer.username, r.name) AS title
       FROM room_members m JOIN rooms r ON r.id = m.room_id
       LEFT JOIN users peer ON peer.id = CASE WHEN r.dm_a = m.user_id THEN r.dm_b ELSE r.dm_a END
       WHERE m.user_id = $1 AND r.id = $2`, [user, id]);
@@ -44,7 +44,7 @@ export function createRooms(pool, io, isOnline, clearTyping) {
     const { rows: [message] } = await db.query(`
       INSERT INTO messages (room_id, content, type) VALUES ($1, $2, 'SYSTEM')
       RETURNING id, room_id AS "roomId", content, type, created_at AS "createdAt"`,
-      [room, user.username + ' odaya katıldı.']);
+      [room, (user.displayName || user.username) + ' odaya katıldı.']);
     return message;
   }
 
@@ -59,7 +59,7 @@ export function createRooms(pool, io, isOnline, clearTyping) {
   return {
     async list(user) {
       const { rows } = await pool.query(`
-        SELECT ${roomFields}, m.role, COALESCE(peer.username, r.name) AS title
+        SELECT ${roomFields}, m.role, COALESCE(peer.display_name, peer.username, r.name) AS title
         FROM room_members m JOIN rooms r ON r.id = m.room_id
         LEFT JOIN users peer ON peer.id = CASE WHEN r.dm_a = m.user_id THEN r.dm_b ELSE r.dm_a END
         WHERE m.user_id = $1 ORDER BY r.created_at DESC, r.id`, [user]);
@@ -90,7 +90,7 @@ export function createRooms(pool, io, isOnline, clearTyping) {
     get: (user, room) => roomDetails(pool, user, room),
     async members(user, room) {
       const { rows } = await pool.query(`
-        SELECT u.id, u.username, u.avatar_url AS "avatarUrl", u.last_seen AS "lastSeen", m.role
+        SELECT u.id, u.username, u.display_name AS "displayName", u.avatar_url AS "avatarUrl", u.last_seen AS "lastSeen", m.role
         FROM room_members m JOIN users u ON u.id = m.user_id
         WHERE m.room_id = $1 AND EXISTS (SELECT 1 FROM room_members WHERE room_id = $1 AND user_id = $2)
         ORDER BY (m.role = 'OWNER') DESC, u.username`, [room, user]);

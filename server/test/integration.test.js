@@ -99,8 +99,14 @@ test('register, duplicate account, login, profile, password change and logout', 
   const login = await post('/auth/login', null, { email: user.email, password });
   assert.equal(login.status, 200);
   const second = await connect(login.data.token);
-  const update = await api('/auth/me', { token, method: 'PATCH', body: { username: 'profile', avatarUrl: null } });
+  const update = await api('/auth/me', { token, method: 'PATCH', body: { username: 'profile', avatarUrl: null, displayName: 'Gu\u0308l' } });
   assert.equal(update.data.username, 'profile');
+  assert.equal(update.data.displayName, 'Gül');
+  const legacyUpdate = await api('/auth/me', { token, method: 'PATCH', body: { username: 'profile', avatarUrl: null } });
+  assert.equal(legacyUpdate.data.displayName, 'Gül');
+  assert.equal((await api('/auth/me', { token, method: 'PATCH', body: { username: 'profile', avatarUrl: null, displayName: '<ad>' } })).status, 422);
+  const clearName = await api('/auth/me', { token, method: 'PATCH', body: { username: 'profile', avatarUrl: null, displayName: null } });
+  assert.equal(clearName.data.displayName, null);
   assert.equal((await api('/auth/me', { token, origin: 'https://wrong.example.test' })).status, 403);
   const revoked = event(second, 'disconnect');
   const replacement = 'NewPassword2026';
@@ -140,6 +146,7 @@ test('public, private and DM memberships enforce authorization and revoke delive
   const ownerSocket = await connect(owner.token);
   const guestSocket = await connect(guest.token);
   const outsiderSocket = await connect(outsider.token);
+  await api('/auth/me', { token: guest.token, method: 'PATCH', body: { username: guest.user.username, avatarUrl: null, displayName: 'Gül' } });
   assert.equal((await api('/rooms/public', { token: guest.token })).data.some((room) => room.id === privateRoom), false);
   assert.equal((await post('/rooms/' + privateRoom + '/join', guest.token)).status, 403);
   assert.equal((await api('/rooms/' + privateRoom + '/messages', { token: guest.token })).status, 403);
@@ -148,7 +155,7 @@ test('public, private and DM memberships enforce authorization and revoke delive
   assert.equal((await post('/rooms/' + publicRoom + '/join', outsider.token)).status, 200);
   const invited = event(guestSocket, 'room:member_joined', ({ roomId }) => roomId === privateRoom);
   assert.equal((await post('/rooms/' + privateRoom + '/invite', owner.token, { userId: guest.user.id })).status, 200);
-  await invited;
+  assert.equal((await invited).user.displayName, 'Gül');
   const inbox = [];
   outsiderSocket.on('message:new', (item) => inbox.push(item));
   const received = event(guestSocket, 'message:new', ({ roomId }) => roomId === privateRoom);
@@ -168,6 +175,8 @@ test('public, private and DM memberships enforce authorization and revoke delive
   const [one, two] = await Promise.all([post('/dm/' + guest.user.id, owner.token), post('/dm/' + owner.user.id, guest.token)]);
   assert.ok(one.data.id);
   assert.equal(one.data.id, two.data.id);
+  assert.equal(one.data.title, 'Gül');
+  assert.equal((await api('/rooms/' + one.data.id + '/members', { token: owner.token })).data.find((user) => user.id === guest.user.id).displayName, 'Gül');
   assert.equal((await api('/rooms/' + one.data.id + '/members', { token: outsider.token })).status, 403);
   for (const socket of [ownerSocket, guestSocket, outsiderSocket]) socket.disconnect();
 });
@@ -220,10 +229,13 @@ test('typing and multi-tab presence propagate, and reconnect retrieves missed me
   const first = await connect(two.token);
   const tab = await connect(two.token);
   assert.equal((await online).status, 'ONLINE');
+  await api('/auth/me', { token: two.token, method: 'PATCH', body: { username: two.user.username, avatarUrl: null, displayName: 'Gül' } });
   const typing = event(observer, 'typing:update', ({ users }) => users.some(({ id }) => id === two.user.id));
   const idle = event(observer, 'typing:update', ({ users }) => users.length === 0);
   await emit(first, 'typing:start', { roomId });
-  assert.equal((await typing).users[0].username, two.user.username);
+  const [writer] = (await typing).users;
+  assert.equal(writer.username, two.user.username);
+  assert.equal(writer.displayName, 'Gül');
   await idle;
   first.disconnect();
   const membersPath = '/rooms/' + roomId + '/members';
@@ -236,8 +248,10 @@ test('typing and multi-tab presence propagate, and reconnect retrieves missed me
   const returning = await connect(two.token);
   assert.equal((await api('/rooms/' + roomId + '/messages?after=' + last, { token: two.token })).data.items[0].content, 'Bağlantı koptuğunda gönderildi');
   const delivery = event(returning, 'message:new');
-  await send(observer, roomId, 'Yeniden bağlandı');
+  const recovered = event(observer, 'message:new');
+  await send(returning, roomId, 'Yeniden bağlandı');
   assert.equal((await delivery).content, 'Yeniden bağlandı');
+  assert.equal((await recovered).sender.displayName, 'Gül');
   observer.disconnect();
   returning.disconnect();
 });
