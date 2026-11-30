@@ -164,4 +164,4 @@ Harici dağıtım için WebSocket destekleyen bir Docker sunucusu ve kalıcı Po
 
 ## Geliştirici
 
-[Arda Gül](https://github.com/aardaagul) · [MIT lisansı](LICENSE)
+[Muhammed Arda Gül](https://github.com/aardaagul) · [MIT lisansı](LICENSE)
